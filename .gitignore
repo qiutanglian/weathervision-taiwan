@@ -1,0 +1,22 @@
+# 金鑰
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+build/
+
+# 產物
+dist/
+web/data/.tmp-*
+
+# Notebook / 編輯器 / 系統
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

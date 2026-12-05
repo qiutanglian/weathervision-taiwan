@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WeatherVision Taiwan｜台灣天氣預報互動地圖</title>
+  <meta name="description" content="以中央氣象署開放資料繪製的台灣縣市降雨機率互動地圖">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+</head>
+<body>
+  <main id="wv-app" class="wv-app">
+
+    <!-- 左側：地圖 -->
+    <section class="wv-map-panel">
+      <header class="wv-header">
+        <div class="wv-header__icon" aria-hidden="true">🌤️</div>
+        <div class="wv-header__text">
+          <h1 class="wv-header__title">WeatherVision Taiwan</h1>
+          <p class="wv-header__sub" id="wv-period">台灣縣市天氣預報互動地圖</p>
+        </div>
+        <button type="button" id="wv-settings-btn" class="wv-btn wv-btn--ghost" aria-haspopup="dialog">⚙️ API 設定</button>
+      </header>
+      <p id="wv-notice" class="wv-notice" role="status" hidden></p>
+      <div id="wv-map" class="wv-map" role="group" aria-label="台灣縣市降雨機率地圖，可用 Tab 鍵切換縣市、Enter 查看詳細預報"></div>
+    </section>
+
+    <!-- 右側：資訊卡與圖例 -->
+    <aside class="wv-side">
+      <div id="wv-card" class="wv-card" aria-live="polite">
+        <div id="wv-card-placeholder" class="wv-card__placeholder">
+          <div class="wv-card__pin" aria-hidden="true">📍</div>
+          <h2>請點選地圖縣市</h2>
+          <p>點選台灣本島或左側離島，即可查看天氣現象、降雨機率、氣溫與舒適度。</p>
+        </div>
+
+        <div id="wv-card-content" class="wv-card__content" hidden>
+          <div class="wv-card__head">
+            <h2 id="wv-county">-</h2>
+            <div id="wv-icon" class="wv-card__icon" aria-hidden="true">☀️</div>
+          </div>
+          <dl class="wv-metrics">
+            <div class="wv-metric wv-metric--wx"><dt>⛅ 天氣現象 (Wx)</dt><dd id="wv-wx">-</dd></div>
+            <div class="wv-metric wv-metric--pop"><dt>🌧️ 降雨機率 (PoP)</dt><dd id="wv-pop">-</dd></div>
+            <div class="wv-metric wv-metric--temp"><dt>🌡️ 氣溫區間 (MinT ~ MaxT)</dt><dd id="wv-temp">-</dd></div>
+            <div class="wv-metric wv-metric--ci"><dt>🛋️ 舒適度 (CI)</dt><dd id="wv-ci">-</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="wv-legend">
+        <h2>🌧️ 降雨機率色彩圖例</h2>
+        <ul id="wv-legend-list"></ul>
+      </div>
+
+      <p class="wv-source">
+        資料來源：<a href="https://opendata.cwa.gov.tw/" target="_blank" rel="noopener">中央氣象署 Open Data</a>
+        （F-C0032-001）<br><span id="wv-mode"></span> <span id="wv-generated"></span>
+      </p>
+    </aside>
+
+    <div id="wv-tooltip" class="wv-tooltip" role="tooltip" hidden></div>
+  </main>
+
+  <!-- API 授權碼設定 -->
+  <dialog id="wv-settings" class="wv-dialog" aria-labelledby="wv-settings-title">
+    <form id="wv-settings-form" method="dialog">
+      <h2 id="wv-settings-title">⚙️ API 授權碼設定</h2>
+      <p class="wv-dialog__desc">
+        輸入中央氣象署授權碼後，網頁會直接向氣象署取得最新預報，不需要先執行 Python。
+        還沒有授權碼？到 <a href="https://opendata.cwa.gov.tw/" target="_blank" rel="noopener">氣象資料開放平臺</a>
+        註冊後，在「會員資訊」取得。
+      </p>
+      <label for="wv-key-input" class="wv-dialog__label">授權碼</label>
+      <div class="wv-dialog__field">
+        <input id="wv-key-input" type="password" autocomplete="off" spellcheck="false"
+               placeholder="CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX">
+        <button type="button" id="wv-key-toggle" class="wv-btn wv-btn--plain" aria-pressed="false">顯示</button>
+      </div>
+      <p id="wv-settings-status" class="wv-dialog__status" role="status"></p>
+      <p class="wv-dialog__hint">
+        🔒 授權碼只存在<strong>這台電腦的這個瀏覽器</strong>，不會寫入專案檔案，也不會上傳到 GitHub。
+        在公用電腦使用完畢請按「清除」。
+      </p>
+      <div class="wv-dialog__actions">
+        <button type="button" id="wv-key-clear" class="wv-btn wv-btn--danger">清除</button>
+        <span class="wv-dialog__spacer"></span>
+        <button type="button" id="wv-key-cancel" class="wv-btn wv-btn--plain">取消</button>
+        <button type="submit" id="wv-key-save" class="wv-btn wv-btn--primary">儲存並更新</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- standalone-data -->
+  <script src="js/colorScale.js"></script>
+  <script src="js/tooltip.js"></script>
+  <script src="js/infoCard.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/cwaApi.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

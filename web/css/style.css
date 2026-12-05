@@ -1,0 +1,291 @@
+/* ==========================================================================
+   WeatherVision Taiwan
+   深色外框 + 亮色地圖畫布，讓藍色系降雨機率在畫布上更突出
+   ========================================================================== */
+
+:root {
+  --bg-dark-1: #0f172a;
+  --bg-dark-2: #1e293b;
+  --canvas: #f8fafc;
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  --ink-muted: #64748b;
+  --brand: #0284c7;
+  --highlight: #f59e0b;
+  --border-county: #94a3b8;
+  --radius-lg: 20px;
+  --radius-md: 16px;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 24px 12px;
+  background: #e2e8f0;
+  font-family: var(--font);
+  color: var(--ink);
+}
+
+/* ---------- 外框 ---------- */
+.wv-app {
+  position: relative;               /* tooltip 以此為定位基準 */
+  max-width: 1000px;
+  margin: auto;
+  padding: 25px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  background: linear-gradient(135deg, var(--bg-dark-1) 0%, var(--bg-dark-2) 100%);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.wv-map-panel { flex: 1.3; min-width: min(450px, 100%); }
+.wv-side {
+  flex: 0.9;
+  min-width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+/* ---------- 標題 ---------- */
+.wv-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.wv-header__icon {
+  width: 44px; height: 44px; flex: none;
+  display: grid; place-items: center;
+  font-size: 24px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+.wv-header__title { margin: 0; font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 0.5px; }
+.wv-header__sub { margin: 2px 0 0; font-size: 12px; color: #cbd5e1; }
+
+/* ---------- 地圖畫布 ---------- */
+.wv-map {
+  width: 100%;
+  aspect-ratio: 550 / 680;
+  background: var(--canvas);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+.wv-map svg { display: block; width: 100%; height: 100%; }
+
+.wv-map__error {
+  padding: 24px; color: #b91c1c; font-size: 14px; line-height: 1.7;
+}
+.wv-map__error code { background: #fee2e2; padding: 1px 6px; border-radius: 4px; }
+
+/* 縣市路徑：顏色由 JS 設定 fill，邊框與互動狀態全由 CSS 控制 */
+.county {
+  stroke: var(--border-county);
+  stroke-width: 0.6px;
+  cursor: pointer;
+  outline: none;
+  transition: fill 0.25s ease, stroke 0.2s ease, filter 0.2s ease;
+}
+.county:hover,
+.county:focus-visible {
+  stroke: var(--highlight);
+  stroke-width: 1.8px;
+  filter: drop-shadow(0 4px 8px rgba(245, 158, 11, 0.3));
+}
+.county.is-selected {
+  stroke: var(--highlight);
+  stroke-width: 2px;
+  filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.85));
+}
+
+/* 離島插圖框 */
+.inset-frame {
+  fill: #fff;
+  stroke: var(--border-county);
+  stroke-width: 1.2px;
+  stroke-dasharray: 4 4;
+}
+.inset-label {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  paint-order: stroke;          /* 白色描邊讓標籤壓在島嶼上也清楚 */
+  stroke: #fff;
+  stroke-width: 3px;
+}
+
+/* ---------- 資訊卡 ---------- */
+.wv-card {
+  min-height: 380px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-top: 6px solid var(--brand);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+.wv-card__placeholder { margin: auto; text-align: center; color: var(--ink-muted); }
+.wv-card__placeholder h2 { margin: 0; font-size: 16px; color: var(--ink); }
+.wv-card__placeholder p { margin-top: 6px; font-size: 12px; line-height: 1.6; }
+.wv-card__pin {
+  width: 60px; height: 60px; margin: 0 auto 12px;
+  display: grid; place-items: center;
+  font-size: 26px;
+  background: #e0f2fe;
+  border-radius: 50%;
+  animation: wv-pulse 2s ease-in-out infinite;
+}
+@keyframes wv-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.35); }
+  50%      { box-shadow: 0 0 0 10px rgba(2, 132, 199, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv-card__pin { animation: none; }
+  .county { transition: none; }
+}
+
+.wv-card__head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 10px; margin-bottom: 12px;
+  border-bottom: 2px solid #f1f5f9;
+}
+.wv-card__head h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.wv-card__icon { font-size: 38px; }
+
+.wv-metrics { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.wv-metric {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.wv-metric dt { font-size: 13px; font-weight: 600; }
+.wv-metric dd { margin: 0; font-size: 14px; font-weight: 700; text-align: right; }
+
+.wv-metric--wx   { background: #f8fafc; } .wv-metric--wx dt   { color: var(--ink-soft); }
+.wv-metric--pop  { background: #f0f9ff; } .wv-metric--pop dt  { color: #0369a1; }
+.wv-metric--pop dd { color: var(--brand); font-size: 15px; font-weight: 900; }
+.wv-metric--temp { background: #fff7ed; } .wv-metric--temp dt { color: #c2410c; }
+.wv-metric--temp dd { color: #ea580c; }
+.wv-metric--ci   { background: #faf5ff; } .wv-metric--ci dt   { color: #6b21a8; }
+.wv-metric--ci dd { color: #9333ea; }
+
+/* ---------- 圖例 ---------- */
+.wv-legend {
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  border-left: 5px solid var(--brand);
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+}
+.wv-legend h2 { margin: 0 0 10px; font-size: 13px; }
+.wv-legend ul {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 12px; color: var(--ink-soft);
+}
+.wv-legend li { display: flex; align-items: center; gap: 8px; }
+.wv-legend__swatch {
+  width: 24px; height: 10px; flex: none;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  border-radius: 2px;
+}
+
+.wv-source { margin: 0; font-size: 11px; line-height: 1.6; color: #94a3b8; }
+.wv-source a { color: #cbd5e1; }
+
+/* ---------- Tooltip ---------- */
+.wv-tooltip {
+  position: absolute;
+  z-index: 10;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.95);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ---------- 標題列按鈕與通知 ---------- */
+.wv-header__text { flex: 1; min-width: 0; }
+
+.wv-btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wv-btn:disabled { opacity: 0.6; cursor: progress; }
+.wv-btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+.wv-btn--ghost { color: #e2e8f0; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
+.wv-btn--ghost:hover { background: rgba(255, 255, 255, 0.16); }
+.wv-btn--primary { color: #fff; background: var(--brand); }
+.wv-btn--primary:hover { background: #0369a1; }
+.wv-btn--plain { color: var(--ink-soft); background: #f1f5f9; border-color: #e2e8f0; }
+.wv-btn--plain:hover { background: #e2e8f0; }
+.wv-btn--danger { color: #b91c1c; background: #fff; border-color: #fecaca; }
+.wv-btn--danger:hover { background: #fef2f2; }
+
+.wv-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #78350f;
+  background: #fef3c7;
+  border-radius: 10px;
+}
+
+/* ---------- 設定對話框 ---------- */
+.wv-dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
+  border: none;
+  border-top: 6px solid var(--brand);
+  border-radius: var(--radius-md);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  font-family: var(--font);
+  color: var(--ink);
+}
+.wv-dialog::backdrop { background: rgba(15, 23, 42, 0.6); }
+.wv-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.wv-dialog__desc { margin: 0 0 16px; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+.wv-dialog__desc a { color: var(--brand); }
+.wv-dialog__label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.wv-dialog__field { display: flex; gap: 8px; }
+.wv-dialog__field input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font: 14px ui-monospace, "Cascadia Mono", Consolas, monospace;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.wv-dialog__field input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: transparent; }
+.wv-dialog__status { min-height: 1.6em; margin: 10px 0 0; font-size: 13px; color: var(--ink-muted); }
+.wv-dialog__status[data-kind="error"] { color: #b91c1c; }
+.wv-dialog__status[data-kind="ok"] { color: #15803d; }
+.wv-dialog__status[data-kind="busy"] { color: var(--brand); }
+.wv-dialog__hint {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  background: #f8fafc;
+  border-radius: 8px;
+}
+.wv-dialog__actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.wv-dialog__spacer { flex: 1; }
