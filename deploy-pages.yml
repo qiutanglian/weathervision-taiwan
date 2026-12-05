@@ -1,0 +1,70 @@
+# 部署 web/ 到 GitHub Pages，並在部署前抓取最新天氣預報
+#
+# 觸發時機：
+#   - 推送到 main
+#   - 每 3 小時自動更新一次資料
+#   - 在 Actions 頁面手動執行（Run workflow）
+#
+# 需要的設定：
+#   1. Settings → Pages → Build and deployment → Source 選「GitHub Actions」
+#   2. Settings → Secrets and variables → Actions → New repository secret
+#      名稱 CWA_API_KEY，值填中央氣象署授權碼
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */3 * * *"   # UTC 時間，每 3 小時的第 17 分
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Fetch latest forecast
+        # 抓取失敗（例如還沒設定 Secret）時仍繼續部署：
+        # 網頁會顯示灰色地圖，訪客可以在「⚙️ API 設定」輸入自己的授權碼
+        continue-on-error: true
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: python -m weathervision
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
