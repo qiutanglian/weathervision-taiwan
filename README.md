@@ -2,6 +2,7 @@
 
 ### 台灣天氣預報互動地圖系統
 
+[![Deploy](https://github.com/qiutanglian/weathervision-taiwan/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/qiutanglian/weathervision-taiwan/actions/workflows/deploy-pages.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![D3.js](https://img.shields.io/badge/D3.js-v7-F9A03C?logo=d3dotjs&logoColor=white)
 ![TopoJSON](https://img.shields.io/badge/TopoJSON-v3-4B8BBE)
@@ -11,7 +12,9 @@
 
 WeatherVision Taiwan 會從**中央氣象署（CWA）Open Data API** 抓取全台 22 縣市的 36 小時天氣預報，用 Python 解析、清洗成精簡的 JSON 結構，再用 **D3.js + TopoJSON** 畫成可互動的 SVG 台灣地圖。地圖依**降雨機率（PoP）** 分四級上色；滑過或點擊縣市，就會顯示天氣現象、溫度區間與舒適度。
 
-這個專案涵蓋一條完整的資料流程：**API 抓取 → JSON 解析 → 資料清洗 → 資料繫結 → 互動視覺化**。
+這個專案涵蓋一條完整的資料流程：**API 抓取 → JSON 解析 → 資料清洗 → 資料繫結 → 互動視覺化**，並以 GitHub Actions 每 3 小時自動更新資料、部署到 GitHub Pages。
+
+### 🔗 [Live Demo：qiutanglian.github.io/weathervision-taiwan](https://qiutanglian.github.io/weathervision-taiwan/)
 
 ![Demo](docs/images/demo.png)
 <!-- 請將實際截圖或 GIF 放到 docs/images/demo.png -->
@@ -28,6 +31,7 @@ WeatherVision Taiwan 會從**中央氣象署（CWA）Open Data API** 抓取全�
 - [安裝方式](#-安裝方式)
 - [執行方式](#-執行方式)
 - [核心實作說明](#-核心實作說明)
+- [部署到 GitHub Pages](#-部署到-github-pages)
 - [技術特色](#-技術特色)
 - [疑難排解](#-疑難排解)
 - [未來規劃](#-未來規劃)
@@ -248,6 +252,9 @@ weathervision-taiwan/
 ├── requirements.txt
 ├── .env.example                 # API 金鑰範本（真正的 .env 不進版控）
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml     # 測試、抓取資料、部署到 GitHub Pages
 │
 ├── weathervision/               # Python 套件（在專案根目錄即可執行，不需安裝）
 │   ├── __init__.py
@@ -310,7 +317,7 @@ weathervision-taiwan/
 ### 2. 下載專案
 
 ```bash
-git clone https://github.com/<your-username>/weathervision-taiwan.git
+git clone https://github.com/qiutanglian/weathervision-taiwan.git
 cd weathervision-taiwan
 ```
 
@@ -432,6 +439,31 @@ pytest
 
 ---
 
+## 🌐 部署到 GitHub Pages
+
+`.github/workflows/deploy-pages.yml` 會自動完成以下流程：
+
+```mermaid
+flowchart LR
+    T["觸發<br/>push main / 每 3 小時 / 手動"] --> A["安裝套件"]
+    A --> B["pytest 測試"]
+    B --> C["python -m weathervision<br/>抓取最新預報"]
+    C --> D["上傳 web/ 資料夾"]
+    D --> E["部署到 GitHub Pages"]
+```
+
+在自己的 fork 中啟用：
+
+1. **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**
+2. **Settings → Secrets and variables → Actions → New repository secret**，名稱 `CWA_API_KEY`，值為中央氣象署授權碼
+3. 到 **Actions** 分頁執行「Deploy to GitHub Pages」
+
+授權碼以 GitHub Secret 加密保存，不會出現在程式碼或執行紀錄中。若抓取失敗（例如未設定 Secret），網站仍會部署，訪客可在網頁的「⚙️ API 設定」輸入自己的授權碼。
+
+> 注意：repo 連續 60 天沒有活動時，GitHub 會自動停用排程，屆時到 Actions 頁面重新啟用即可。
+
+---
+
 ## 🧠 核心實作說明
 
 ### Python：解析巢狀 JSON（`parser.py`）
@@ -505,6 +537,7 @@ svg.append("g")
 8. **無障礙**：縣市可用鍵盤操作、有 `aria-label`，並支援 `prefers-reduced-motion`。
 9. **安全的金鑰管理**：金鑰只存在 `.env` 或使用者自己的瀏覽器，不進版控；錯誤訊息不會帶出網址或金鑰。
 10. **兩種資料路徑、同一套規則**：Python 管線與網頁直連使用相同的解析與清洗規則，結果一致。
+11. **CI/CD 自動化**：GitHub Actions 在每次推送與每 3 小時執行測試、抓取最新資料並部署，網站資料不需人工維護。
 
 ---
 
@@ -535,8 +568,8 @@ svg.append("g")
 
 ### 工程改善
 
-- [ ] **自動更新**：用 GitHub Actions 定時抓取資料並 commit 新的 `weather_data.json`（金鑰存在 GitHub Secrets）
-- [ ] **線上展示**：部署到 GitHub Pages，提供 Live Demo 連結
+- [x] **自動更新**：GitHub Actions 每 3 小時抓取最新資料（金鑰存在 GitHub Secrets）
+- [x] **線上展示**：部署到 GitHub Pages，提供 Live Demo 連結
 - [ ] **響應式設計**：手機版改為底部滑出式資訊卡，並支援觸控縮放
 - [ ] **歷史資料**：把每次抓取的資料存進 SQLite，製作趨勢圖
 - [ ] **後端 API 化**：用 FastAPI 包成 REST 服務，前端改為動態請求
